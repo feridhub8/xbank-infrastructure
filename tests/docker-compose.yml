@@ -3,7 +3,9 @@ name: xbank
 services:
   tests:
     image: alpine:3.24.4
-    env_file: ../postgres/.env
+    env_file:
+      - ../postgres/.env
+      - ../keycloak/.env
     environment:
       EXPECT_MARKER: ${EXPECT_MARKER:-0}
     volumes:
@@ -11,7 +13,7 @@ services:
     command:
       - sh
       - -c
-      - apk add --no-cache -q postgresql-client && for f in /tests/*.sh; do sh "$$f" || exit 1; done
+      - apk add --no-cache -q postgresql-client curl jq && for f in /tests/*.sh; do sh "$$f" || exit 1; done
     networks:
       - xbank_network
 

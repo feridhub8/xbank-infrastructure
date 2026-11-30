@@ -17,6 +17,26 @@ services:
       - xbank_network
     restart: unless-stopped
 
+  # Creates users and databases that are missing. Runs on every start, then exits.
+  postgres-init:
+    image: postgres:18.7
+    env_file: .env
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+    entrypoint:
+      - sh
+      - -c
+      - export PGPASSWORD="$$POSTGRES_PASSWORD"; for f in /init/*.sh; do echo "running $$f"; sh "$$f" || exit 1; done
+    volumes:
+      - ./init:/init:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - xbank_network
+    restart: "no"
+
 volumes:
   postgres_data:
 

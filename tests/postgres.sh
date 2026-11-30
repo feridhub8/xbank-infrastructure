@@ -25,6 +25,21 @@ else
   fail "wrong password is refused (got: $out)"
 fi
 
+# keycloak user connects to keycloak database
+if PGPASSWORD="$KEYCLOAK_DB_PASSWORD" psql -h "$HOST" -U keycloak -d keycloak -tAc "select 1" >/dev/null 2>&1; then
+  pass "keycloak user connects to keycloak database"
+else
+  fail "keycloak user connects to keycloak database"
+fi
+
+# keycloak user has no access to other databases
+out=$(PGPASSWORD="$KEYCLOAK_DB_PASSWORD" psql -h "$HOST" -U keycloak -d postgres -tAc "select 1" 2>&1)
+if echo "$out" | grep -q "permission denied"; then
+  pass "keycloak user has no access to other databases"
+else
+  fail "keycloak user has no access to other databases (got: $out)"
+fi
+
 # Data survives restarts: a marker row in the postgres maintenance database
 su_psql() { PGPASSWORD="$POSTGRES_PASSWORD" psql -h "$HOST" -U postgres -d postgres -tAc "$1"; }
 marker=$(su_psql "select count(*) from pg_tables where tablename = 'restart_marker'" 2>/dev/null)

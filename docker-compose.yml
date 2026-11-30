@@ -2,3 +2,4 @@ name: xbank
 
 include:
   - postgres/docker-compose.yml
+  - keycloak/docker-compose.yml
