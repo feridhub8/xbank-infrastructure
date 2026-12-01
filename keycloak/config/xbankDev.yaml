@@ -1,0 +1,50 @@
+# Applied by keycloak-config-cli on every start. Keep in sync with the other realm file;
+# only realm and the client secret may differ.
+realm: xbankDev
+enabled: true
+
+# Login: email is the username, one account per email
+registrationEmailAsUsername: true
+loginWithEmailAllowed: true
+duplicateEmailsAllowed: false
+
+passwordPolicy: "length(8) and upperCase(1) and lowerCase(1) and digits(1) and notEmail"
+
+# Tokens and sessions (seconds)
+accessTokenLifespan: 300
+ssoSessionIdleTimeout: 1800
+ssoSessionMaxLifespan: 28800
+revokeRefreshToken: true
+refreshTokenMaxReuse: 0
+
+clients:
+  - clientId: xbank-auth
+    name: xbank-ms-auth
+    enabled: true
+    protocol: openid-connect
+    publicClient: false
+    clientAuthenticatorType: client-secret
+    secret: $(env:XBANK_DEV_AUTH_CLIENT_SECRET)
+    standardFlowEnabled: false
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: true
+    serviceAccountsEnabled: true
+    attributes:
+      client_credentials.use_refresh_token: "false"
+    # kc-admin-api adds the Admin API audience, needed for the service account to manage users
+    defaultClientScopes:
+      - acr
+      - basic
+      - email
+      - kc-admin-api
+      - profile
+      - roles
+      - web-origins
+
+users:
+  - username: service-account-xbank-auth
+    enabled: true
+    serviceAccountClientId: xbank-auth
+    clientRoles:
+      realm-management:
+        - manage-users

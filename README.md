@@ -22,9 +22,12 @@ cp keycloak/.env.example keycloak/.env
 ## Start and stop
 
 ```
-docker compose up -d --wait
+docker compose up -d --wait                  # start the tools
+docker compose run --rm keycloak-config      # apply the Keycloak realm config (see Keycloak below)
 docker compose down
 ```
+
+Never use `--remove-orphans`: all XBank compose files share the project name `xbank`, so it would stop the other repos' containers.
 
 `docker compose down -v` also deletes the data volumes.
 
@@ -36,12 +39,15 @@ Run while the stack is up:
 docker compose -f tests/docker-compose.yml run --rm tests
 ```
 
+Run them after `docker compose run --rm keycloak-config`. The realm tests create `test-*@example.com` users and delete them at the end; each realm keeps one `restart-marker@example.com` user.
+
 To check that data survives a restart:
 
 ```
 docker compose -f tests/docker-compose.yml run --rm tests
 docker compose down
 docker compose up -d --wait
+docker compose run --rm keycloak-config
 EXPECT_MARKER=1 docker compose -f tests/docker-compose.yml run --rm tests
 ```
 
@@ -66,4 +72,15 @@ Runs on port 8080 (admin console: http://localhost:8080). Admin credentials come
 | `xbank` | prod |
 | `xbankDev` | dev and local |
 
-Realms are imported from `keycloak/realms/` on the first start only. Once a realm exists, changes to its file are not applied.
+Realm settings live in `keycloak/config/<realm>.yaml` and are applied by `docker compose run --rm keycloak-config` ([keycloak-config-cli](https://github.com/adorsys/keycloak-config-cli)). Run it after every start and after changing a file: it creates missing realms and updates existing ones without touching their users. Settings changed by hand in the admin console are overwritten the next time it runs.
+
+The two realm files must stay identical except `realm` and the client secret; a test checks this.
+
+Each realm has:
+
+- email as username, one account per email;
+- password policy: at least 8 characters, one upper case, one lower case, one digit, not equal to the email;
+- access token 5 minutes, session idle 30 minutes, session max 8 hours, refresh token rotation;
+- confidential client `xbank-auth` (used by xbank-ms-auth): password grant and refresh, service account that can manage users.
+
+Client secrets come from `keycloak/.env`: `XBANK_AUTH_CLIENT_SECRET` (realm `xbank`) and `XBANK_DEV_AUTH_CLIENT_SECRET` (realm `xbankDev`). xbank-ms-auth needs the same value.

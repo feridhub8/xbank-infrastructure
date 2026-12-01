@@ -3,7 +3,7 @@ name: xbank
 services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
-    command: ["start", "--import-realm"]
+    command: ["start"]
     env_file: .env
     environment:
       KC_DB: postgres
@@ -14,8 +14,6 @@ services:
       KC_HEALTH_ENABLED: "true"
     ports:
       - "8080:8080"
-    volumes:
-      - ./realms:/opt/keycloak/data/import:ro
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
       interval: 10s
@@ -30,6 +28,28 @@ services:
     networks:
       - xbank_network
     restart: unless-stopped
+
+  # Applies keycloak/config/*.yaml to the running Keycloak, then exits.
+  # Not started by `up`; run it as an explicit step: docker compose run --rm keycloak-config
+  keycloak-config:
+    image: adorsys/keycloak-config-cli:6.6.0-26.8.1
+    profiles: ["setup"]
+    env_file: .env
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_USER: $${KC_BOOTSTRAP_ADMIN_USERNAME}
+      KEYCLOAK_PASSWORD: $${KC_BOOTSTRAP_ADMIN_PASSWORD}
+      KEYCLOAK_AVAILABILITYCHECK_ENABLED: "true"
+      IMPORT_FILES_LOCATIONS: /config/*.yaml
+      IMPORT_VARSUBSTITUTION_ENABLED: "true"
+    volumes:
+      - ./config:/config:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    networks:
+      - xbank_network
+    restart: "no"
 
 networks:
   xbank_network:
