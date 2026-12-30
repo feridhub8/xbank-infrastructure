@@ -1,0 +1,44 @@
+name: xbank
+
+# The real service definition on a separate test volume
+x-postgres: &postgres
+  extends:
+    file: ../postgres/docker-compose.yml
+    service: postgres
+  restart: "no"
+  ports: !reset []
+  volumes:
+    - ./persistence.sh:/tests/persistence.sh:ro
+
+services:
+  persistence-write:
+    <<: *postgres
+    entrypoint: ["bash", "/tests/persistence.sh", "write"]
+
+  persistence-read:
+    <<: *postgres
+    entrypoint: ["bash", "/tests/persistence.sh", "read"]
+    depends_on:
+      persistence-write:
+        condition: service_completed_successfully
+
+  tests:
+    image: postgres:18.7
+    env_file: ../postgres/.env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./connection.sh:/tests/connection.sh:ro
+    entrypoint: ["bash", "/tests/connection.sh"]
+    depends_on:
+      persistence-read:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:
+    name: xbank_test_postgres_data
+
+networks:
+  default:
+    name: xbank_network
+    external: true
